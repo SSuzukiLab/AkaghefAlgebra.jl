@@ -8,6 +8,7 @@ sums after symbolic reduction.
 """
 module TaftEvaluation
 using ..TaftNetworks: TaftExpression
+import ..TaftNetworks
 
 using ..SymbolicTaft
 using ..TaftExact
@@ -15,12 +16,20 @@ using ..QSeries
 
 export FastProgram, compile_fast, evaluate_fast
 export evaluate_invariant
+export FiniteSumRewrite, rewrite_finite_sums
+
+include("FiniteSumRewriting.jl")
 
 """Evaluate residual sums at fixed N, without applying any root parameter M."""
 function evaluate_invariant(x::TaftExpression,
                             N::Integer;maxterms::Int=3_000_000)
-    value=evaluate_fast(x.expression,x.context,Dict(:N=>N);maxterms=maxterms)
-    convert(TaftExact.Cyclotomic{Int(N)},value)
+    evaluate_invariant(rewrite_finite_sums(x,N);maxterms=maxterms)
+end
+
+"Evaluate a previously rewritten finite sum, without repeating the rewrite."
+function evaluate_invariant(x::FiniteSumRewrite;maxterms::Int=3_000_000)
+    value=evaluate_fast(compile_fast(x.expression),x.N,x.env;maxterms=maxterms)
+    convert(TaftExact.Cyclotomic{x.N},value)
 end
 evaluate_invariant(x::TaftExpression,N;kwargs...) =
     throw(ArgumentError("final evaluation requires a concrete integer N"))
@@ -40,6 +49,9 @@ struct FQChoose <: FastNode; op::Symbol; n::FastNode; upper::FastNode; lower::Fa
 struct FQFact <: FastNode; n::FastNode; index::FastNode; end
 struct FQProduct <: FastNode; n::FastNode; start::FastNode; length::FastNode; end
 struct FCoeff <: FastNode; value::Any; end
+struct FMinMax <: FastNode; op::Symbol; args::Vector{FastNode}; end
+struct FGuard <: FastNode; gates::Vector{FastNode}; body::FastNode; end
+struct FCount <: FastNode; kind::Symbol; body::FastNode; end
 
 "Compiled tree plus the free names it expects in the evaluation environment."
 struct FastProgram
@@ -58,6 +70,8 @@ mutable struct FastState
     slots::Vector{BigInt}
     maxterms::Int
     terms::Int
+    candidates::Int
+    evaluated::Int
 end
 
 _const_value(x::BigInt) = x
@@ -102,6 +116,22 @@ function _compile(x::SymbolicTaft.Term, scopes::Dict{Symbol,Int}, nslots::Int)
             y, ns = _compile(t, scopes, ns); push!(out, y)
         end
         return FAdd(out), ns
+    elseif op in (:min, :max)
+        out = FastNode[]; ns = nslots
+        for t in a
+            y, ns = _compile(t, scopes, ns); push!(out,y)
+        end
+        return FMinMax(op,out), ns
+    elseif op == :guard
+        gates = FastNode[]; ns = nslots
+        for t in a[1]
+            y, ns = _compile(t,scopes,ns); push!(gates,y)
+        end
+        body, ns = _compile(a[2],scopes,ns)
+        return FGuard(gates,body), ns
+    elseif op in (:candidate, :payload)
+        body, ns = _compile(a[1],scopes,nslots)
+        return FCount(op,body), ns
     elseif op == :mul
         out = FastNode[]; ns = nslots
         for t in sort(collect(a); by=t -> t.op in (:range, :eq, :moddelta) ? 0 : 1)
@@ -164,6 +194,9 @@ function _nodecount(x::FastNode)
     x isa FQFact && return 1 + _nodecount(x.n) + _nodecount(x.index)
     x isa FQProduct && return 1 + _nodecount(x.n) + _nodecount(x.start) + _nodecount(x.length)
     x isa FCoeff && return 1
+    x isa FMinMax && return 1 + sum(_nodecount,x.args)
+    x isa FGuard && return 1 + sum(_nodecount,x.gates;init=0) + _nodecount(x.body)
+    x isa FCount && return 1 + _nodecount(x.body)
     error("unknown compiled node")
 end
 
@@ -228,6 +261,19 @@ function _eval(x::FProd, st)
         isone(v) || (out *= v)
     end
     out
+end
+function _eval(x::FMinMax, st)
+    (x.op == :min ? minimum : maximum)(_integer_value(_eval(t,st)) for t in x.args)
+end
+function _eval(x::FGuard, st)
+    for g in x.gates
+        iszero(_eval(g,st)) && return BigInt(0)
+    end
+    _eval(x.body,st)
+end
+function _eval(x::FCount, st)
+    x.kind == :candidate ? (st.candidates += 1) : (st.evaluated += 1)
+    _eval(x.body,st)
 end
 function _eval(x::FPow, st)
     b, e = _eval(x.base, st), _integer_value(_eval(x.exponent, st))
@@ -308,7 +354,7 @@ function _prepare_env(env::AbstractDict)
     Dict{Symbol,BigInt}(k => BigInt(v) for (k,v) in env)
 end
 
-function evaluate_fast(program::FastProgram, n::Integer, env::AbstractDict; maxterms::Int=1000000)
+function evaluate_fast(program::FastProgram, n::Integer, env::AbstractDict; maxterms::Int=1000000, details::Bool=false)
     n >= 2 || throw(DomainError(n, "N must be ≥ 2"))
     n <= typemax(Int) || throw(DomainError(n, "N must fit Int"))
     maxterms >= 0 || throw(ArgumentError("maxterms must be nonnegative"))
@@ -322,8 +368,9 @@ function evaluate_fast(program::FastProgram, n::Integer, env::AbstractDict; maxt
     qctx = QSeries.qcontext(q; max_n=Int(n))
     st = FastState(Int(n), q, qctx, Dict{BigInt,Any}(BigInt(0) => one(q)),
         Dict{Tuple{BigInt,BigInt},Any}(),
-        e, BigInt[], maxterms, 0)
-    _eval(program.root, st)
+        e, BigInt[], maxterms, 0, 0, 0)
+    value = _eval(program.root, st)
+    details ? (value=value,sum_iterations=st.terms,candidates=st.candidates,evaluated_terms=st.evaluated) : value
 end
 
 evaluate_fast(program::FastProgram, n::Integer; env=Dict{Symbol,Int}(), maxterms::Int=1000000) =
