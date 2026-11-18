@@ -32,6 +32,9 @@ export SparseEx, from_array, to_array, nelem, rank_of,
        matmul, matpow, tensorprod, sparse_isapprox,
        sparse_permute, sparse_reshape, sparse_transpose, sparse_ctranspose
 
+# Weighted finite-factor contraction
+include("FiniteFactorEvaluation.jl")
+
 # Hopf algebras (Phase: AlgLibMove)
 # TEMP: pending Stage C.4 rehoming into Vector/* and Examples/* per julia_skeleton.md.
 include("Hopf/HopfCore.jl")
