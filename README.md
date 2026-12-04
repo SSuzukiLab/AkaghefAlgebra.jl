@@ -96,3 +96,9 @@ non-isomorphism proof.
 ## Docs
 
 See [`dev-docs/projects/AlgLibMove/`](../dev-docs/projects/AlgLibMove/).
+
+## License
+
+Copyright (c) 2026 Akaghef
+
+Released under the MIT License; see [LICENSE](LICENSE).
