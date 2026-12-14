@@ -93,6 +93,16 @@ directions in `comparison.witnesses` and is deliberately not a normal-closure
 search or a general CAS.  Failure is reported as unresolved; it is not a
 non-isomorphism proof.
 
+## HopfDiagramAsCode
+
+[`HopfDiagramAsCode/`](HopfDiagramAsCode/) is a separate Julia package in this
+repository: string diagrams of a symmetric monoidal category presented by typed
+generators and relations, kept as data (operators, directed edges, cyclic
+incidence) without coordinates; rewriting with replayable proof certificates;
+and deterministic SVG/TikZ rendering. Hopf algebras are one presentation. It is
+not loaded by `using AkaghefAlgebra`; use its own environment
+(`--project=HopfDiagramAsCode`) or a `path` dependency.
+
 ## Docs
 
 See [`dev-docs/projects/AlgLibMove/`](../dev-docs/projects/AlgLibMove/).

@@ -1,0 +1,14 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "elk_backend.js",
+  "scripts": { "test": "node --test backend.test.js", "build": "node build.mjs" },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "elkjs": "0.12.0"
+  }
+}

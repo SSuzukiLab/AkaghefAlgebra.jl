@@ -1,0 +1,61 @@
+---
+title: 'Open-edge cyclic order and mechanical placement'
+engine: julia
+format:
+  html:
+    toc: true
+execute:
+  echo: true
+  warning: false
+  error: true
+---
+
+## Setup
+
+```{julia}
+using Pkg
+root = isfile(joinpath(pwd(), "Project.toml")) ? pwd() : normpath(joinpath(pwd(), ".."))
+Pkg.activate(root)
+
+using HopfDiagramAsCode
+```
+
+## HG5 outer cycle
+
+```{julia}
+diagram = delta_multiplicativity_equation().rhs.diagram
+cycle = boundary(diagram).cyclic_incidence
+(
+    stored_ccw_cycle=edge_end_string.(cycle),
+    first_edge_end=edge_end_string(first(cycle)),
+    flow_pattern=boundary_flow_pattern(diagram),
+    derived_inputs=input_edges(boundary_leg_order(diagram)),
+    derived_outputs=output_edges(boundary_leg_order(diagram)),
+)
+```
+
+The stored cycle is:
+
+$$
+(x.\mathrm{from},y.\mathrm{from},b.\mathrm{to},a.\mathrm{to}).
+$$
+
+## Flow view
+
+```{julia}
+flow = layout_diagram(diagram, LayoutConfig(boundary_mode=:flow))
+throw_if_errors(validate_geometry(diagram, flow))
+display(MIME("image/svg+xml"), svg_string(document(diagram), flow))
+```
+
+Flow view mechanically places inputs on the left and outputs on the right.
+
+## Cyclic-circle debug view
+
+```{julia}
+cyclic = layout_diagram(diagram, LayoutConfig(boundary_mode=:cyclic_circle))
+throw_if_errors(validate_geometry(diagram, cyclic))
+display(MIME("image/svg+xml"), svg_string(document(diagram), cyclic))
+```
+
+The first open edge end is the true-left anchor. This is a rendering normalization, not an exact tensorand angle stored in Tensor IR.

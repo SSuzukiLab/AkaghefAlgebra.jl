@@ -1,0 +1,63 @@
+---
+title: 'Golden Hopf-axiom reference and validation policy'
+engine: julia
+format:
+  html:
+    toc: true
+execute:
+  echo: true
+  warning: false
+  error: true
+---
+
+## Correct reference
+
+The following image is derived from the exact user-supplied PDF preserved in the bundle.
+
+![](../golden/axiom_of_M.reference.png)
+
+The equality signs and page arrangement are reference-document composition. The core package renders the individual diagrams only.
+
+## Setup
+
+```{julia}
+using Pkg
+root = isfile(joinpath(pwd(), "Project.toml")) ? pwd() : normpath(joinpath(pwd(), ".."))
+Pkg.activate(root)
+
+using HopfDiagramAsCode
+using SHA
+```
+
+## Golden hash
+
+```{julia}
+pdf_path = joinpath(root, "golden", "axiom_of_M.reference.pdf")
+pdf_sha256 = bytes2hex(sha256(read(pdf_path)))
+@assert pdf_sha256 == "034d3de3298a4972cb6cb438a3d1c52f1f45aae6f79449365d4181f080bf4b53"
+pdf_sha256
+```
+
+## Hard semantic gate
+
+```{julia}
+suite = axiom_of_M_reference_suite()
+@assert !has_errors(validate_axiom_suite(suite))
+
+geometry_results = Dict{String,Bool}()
+for eq in values(suite.equations)
+    for (side, doc) in ((:lhs, eq.lhs), (:rhs, eq.rhs))
+        geometry = layout_diagram(doc.diagram)
+        diagnostics = validate_geometry(doc.diagram, geometry)
+        geometry_results["$(eq.name)__$(side)"] = !has_errors(diagnostics)
+    end
+end
+@assert all(values(geometry_results))
+geometry_results
+```
+
+## Visual review is separate
+
+Pixel similarity is not a pass/fail criterion. Human review asks whether labels, arrows, and open strands are readable and whether the generated figure can be checked against the code-level cyclic incidence.
+
+![](../golden/panels_contact.png)

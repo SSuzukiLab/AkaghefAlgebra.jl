@@ -1,0 +1,102 @@
+---
+title: 'HG5: bialgebra compatibility'
+engine: julia
+format:
+  html:
+    toc: true
+execute:
+  echo: true
+  warning: false
+  error: true
+---
+
+## Setup
+
+```{julia}
+using Pkg
+root = isfile(joinpath(pwd(), "Project.toml")) ? pwd() : normpath(joinpath(pwd(), ".."))
+Pkg.activate(root)
+
+using HopfDiagramAsCode
+```
+
+## 公理
+
+$$
+\Delta\circ M
+=
+(M\otimes M)\circ
+(\operatorname{id}\otimes\tau\otimes\operatorname{id})\circ
+(\Delta\otimes\Delta).
+$$
+
+```{julia}
+hg5 = delta_multiplicativity_equation()
+@assert !has_errors(validate_equation(hg5))
+```
+
+## Tensor IR を直接確認
+
+```{julia}
+function incidence_table(diagram)
+    [
+        (
+            vertex=v.id,
+            operator=v.operator,
+            cyclic_incidence=edge_end_string.(v.cyclic_incidence),
+            input_edges=input_edges(local_leg_order(diagram, v.id)),
+            output_edges=output_edges(local_leg_order(diagram, v.id)),
+        )
+        for v in values(diagram.vertices)
+    ]
+end
+
+incidence_table(hg5.rhs.diagram)
+```
+
+```{julia}
+(
+    boundary_cycle=edge_end_string.(boundary(hg5.rhs.diagram).cyclic_incidence),
+    input_order=input_edges(boundary_leg_order(hg5.rhs.diagram)),
+    output_order=output_edges(boundary_leg_order(hg5.rhs.diagram)),
+)
+```
+
+ここに `Delta.out1` や `M.in2` は存在しない。実際の edge-end と接続先が一次データである。
+
+## Mechanical plot
+
+```{julia}
+for (side, doc) in ((:lhs, hg5.lhs), (:rhs, hg5.rhs))
+    geometry = layout_diagram(doc.diagram, LayoutConfig(boundary_mode=:flow))
+    throw_if_errors(validate_geometry(doc.diagram, geometry))
+    println(side)
+    display(MIME("image/svg+xml"), svg_string(doc, geometry))
+end
+```
+
+## Alg IR
+
+```{julia}
+provider = cyclic_group_algebra_provider(2)
+lhs_ir = lower_to_alg_ir(hg5.lhs.diagram, provider)
+rhs_ir = lower_to_alg_ir(hg5.rhs.diagram, provider)
+
+(
+    lhs=alg_ir_latex(lhs_ir),
+    rhs=alg_ir_latex(rhs_ir),
+    lhs_summed=lhs_ir.summed_edges,
+    rhs_summed=rhs_ir.summed_edges,
+)
+```
+
+```{julia}
+evaluation = evaluate_equation(hg5, provider)
+@assert evaluation.holds
+(
+    component_shape=size(evaluation.lhs),
+    exact_equality=evaluation.holds,
+)
+```
+
+Tensor IR は基底非依存、ここで生成された component array と index expression は basis-dependent な Alg IR である。

@@ -1,0 +1,49 @@
+{
+  "basis_change": [
+    [
+      "1",
+      "1"
+    ],
+    [
+      "0",
+      "1"
+    ]
+  ],
+  "dimension": 2,
+  "format": "hopf-diagram-as-code/python-math-crosscheck/1",
+  "new_laws": {
+    "associativity": true,
+    "coassociativity": true,
+    "delta_multiplicativity": true,
+    "delta_unit": true,
+    "epsilon_multiplicativity": true,
+    "epsilon_unit": true,
+    "left_antipode": true,
+    "left_counit": true,
+    "left_unit": true,
+    "right_antipode": true,
+    "right_counit": true,
+    "right_unit": true
+  },
+  "old_laws": {
+    "associativity": true,
+    "coassociativity": true,
+    "delta_multiplicativity": true,
+    "delta_unit": true,
+    "epsilon_multiplicativity": true,
+    "epsilon_unit": true,
+    "left_antipode": true,
+    "left_counit": true,
+    "left_unit": true,
+    "right_antipode": true,
+    "right_counit": true,
+    "right_unit": true
+  },
+  "structure_tensors_changed": {
+    "Delta": true,
+    "Epsilon": true,
+    "Eta": false,
+    "M": true,
+    "S": false
+  }
+}

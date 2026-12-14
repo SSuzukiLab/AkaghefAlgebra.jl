@@ -1,0 +1,97 @@
+---
+title: 'Hopf algebra axioms as diagram code'
+engine: julia
+format:
+  html:
+    toc: true
+    code-fold: false
+execute:
+  echo: true
+  warning: false
+  error: true
+---
+
+## 目的
+
+Hopf 代数の公理を、TikZ 座標ではなく basis-independent な `DiagramEquation` として構築し、検証・SVG preview・TikZ publish を同じ source から行う。
+
+`=` の描画と等式鎖のページ配置は core renderer の対象外である。この client は各辺を独立に生成する。
+
+```{julia}
+using Pkg
+root = isfile(joinpath(pwd(), "Project.toml")) ? pwd() : normpath(joinpath(pwd(), ".."))
+Pkg.activate(root)
+
+using HopfDiagramAsCode
+using Dates
+```
+
+## 公理集合
+
+```{julia}
+reference = axiom_of_M_reference_suite()
+full = full_hopf_axioms()
+
+@assert !has_errors(validate_axiom_suite(reference))
+@assert !has_errors(validate_axiom_suite(full))
+
+(
+    reference_equations=collect(keys(reference.equations)),
+    full_equation_count=length(full.equations),
+)
+```
+
+## 結合律
+
+$$
+M\circ(M\otimes\operatorname{id})
+=
+M\circ(\operatorname{id}\otimes M).
+$$
+
+以下の二つの図は独立に render される。
+
+```{julia}
+assoc = equation(reference, :associativity)
+for (side, doc) in ((:lhs, assoc.lhs), (:rhs, assoc.rhs))
+    geometry = layout_diagram(doc.diagram)
+    throw_if_errors(validate_geometry(doc.diagram, geometry))
+    println(side)
+    display(MIME("image/svg+xml"), svg_string(doc, geometry))
+end
+```
+
+## 全 reference diagram を生成
+
+```{julia}
+stamp = Dates.format(now(), dateformat"yyyymmdd_HHMMSS_sss")
+out = joinpath(root, "generated", "qmd_hopf_axioms_$(stamp)")
+@assert !ispath(out)
+mkpath(out)
+
+artifacts = String[]
+for eq in values(reference.equations)
+    for (side, doc) in ((:lhs, eq.lhs), (:rhs, eq.rhs))
+        geometry = layout_diagram(doc.diagram)
+        throw_if_errors(validate_geometry(doc.diagram, geometry))
+        stem = "$(eq.name)__$(side)"
+        push!(artifacts, write_svg(joinpath(out, stem * ".svg"), doc, geometry))
+        push!(artifacts, write_tikz(joinpath(out, stem * ".tikz"), doc, geometry))
+        push!(artifacts, write_standalone_tex(joinpath(out, stem * ".tex"), doc, geometry))
+        push!(artifacts, save_toml(joinpath(out, stem * ".toml"), doc))
+    end
+end
+
+length(artifacts)
+```
+
+## 代数的検証
+
+```{julia}
+provider = cyclic_group_algebra_provider(2)
+results = verify_axiom_suite(full, provider)
+@assert all(values(results))
+results
+```
+
+同じ `DiagramEquation` が、図の source と構造定数計算の source を兼ねている。

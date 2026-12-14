@@ -1,0 +1,257 @@
+module HopfDiagramAsCode
+
+using Dates
+using JSON3
+using LinearAlgebra
+using OrderedCollections
+using Printf
+using SHA
+using TOML
+using UUIDs
+
+const PACKAGE_VERSION = v"0.1.0"
+const CYCLE_ORIENTATION = :ccw
+
+include("errors.jl")
+include("identifiers.jl")
+include("operators.jl")
+include("tensor_ir.jl")
+include("validation.jl")
+include("leg_order.jl")
+include("diagram_ops.jl")
+include("diagram_rewrite.jl")
+include("presentation.jl")
+include("axioms.jl")
+include("alg_provider.jl")
+include("examples.jl")
+include("alg_ir.jl")
+include("symbolic_alg_ir.jl")
+include("proof_kernel.jl")
+include("bimodule_types.jl")
+include("calibrations.jl")
+include("area2_dual_basis.jl")
+include("area2_ybe.jl")
+include("area2_drinfeld.jl")
+include("area2_tangles.jl")
+include("area2_beads.jl")
+include("area2_drinfeld_u.jl")
+include("area3_heisenberg.jl")
+include("heisenberg_doubling.jl")
+include("relative_symmetry.jl")
+include("relative_downward.jl")
+include("nonvacuity.jl")
+include("fock_monoidal.jl")
+include("layout.jl")
+include("svg_backend.jl")
+include("tikz_backend.jl")
+include("proof_rendering.jl")
+include("area3_rule_glossary.jl")
+include("serialization.jl")
+include("catlab_adapter.jl")
+
+export PACKAGE_VERSION, CYCLE_ORIENTATION
+
+export DiagramError, ValidationFailure, AmbiguousLegOrderError
+export Diagnostic, has_errors, throw_if_errors
+
+export EndSide, FromEnd, ToEnd, OwnerKind, VertexOwner, BoundaryOwner
+export OwnerRef, EdgeEndRef, vertex_owner, boundary_owner
+export from_end, to_end, parse_edge_end, edge_end_string
+
+export OperatorSpec, OperatorRegistry, register!, operator_spec
+export has_operator, standard_hopf_registry, register_rigid_duality!, rigid_hopf_registry
+
+export DirectedEdge, TensorVertex, OuterBoundary, TensorDiagram
+export new_diagram, add_vertex!, add_boundary!, add_edge!
+export set_cyclic_incidence!, set_boundary_cycle!
+export vertex, boundary, edge, incident_ends, owner_of
+export semantic_dict, semantic_hash, clone_diagram
+
+export validate_diagram, assert_valid
+
+export LocalLegOrder, local_leg_order, boundary_leg_order
+export input_edges, output_edges, boundary_flow_pattern
+export set_port_order!
+export diagram_boundary_edges, diagram_arity
+export diagram_boundary_objects
+export identity_diagram, permutation_diagram, generator_diagram
+export tensor_diagrams, compose_diagrams, dual_diagram
+export InterfaceBinding, DiagramMatch, validate_match, find_matches
+export diagram_isomorphic, diagram_equivalence_hash, rewrite_diagram
+
+export DiagramPresentation, DiagramDocument, document, validate_document
+export annotate_edge!, override_vertex_label!, presentation_dict
+
+export DiagramEquation, AxiomSuite, DiagramBoundarySignature
+export full_hopf_axioms, axiom_of_M_reference_suite, equation
+export equation_boundary_signature, validate_equation, validate_axiom_suite
+export associativity_equation, left_unit_equation, right_unit_equation
+export coassociativity_equation, left_counit_equation, right_counit_equation
+export delta_multiplicativity_equation, delta_unit_equation
+export epsilon_multiplicativity_equation, epsilon_unit_equation
+export left_antipode_equation, right_antipode_equation
+
+export AbstractHopfAlgProvider, StructureTensor, TableHopfProvider
+export basis_id, basis_dimension, structure_tensor, has_structure_tensor
+export component, validate_provider, change_basis, cyclic_group_algebra_provider
+export sweedler_h4_provider
+
+export VertexFactor, AlgIR, lower_to_alg_ir, alg_ir_latex
+export evaluate_alg_ir, evaluate_equation, verify_axiom_suite
+export SymbolicAlgIR, lower_to_symbolic_alg_ir, symbolic_alg_latex
+export symbolic_component_latex
+export RuleRegistrationError, ProofRule, RuleNumericCheck, ProofRuleRegistry
+export ProofStep, ProofCertificate, ReplayResult, ProofBuilder, certificate
+export with_certificate_metadata
+export register_hopf_axioms!, register_assumption!, register_derived_rule!
+export register_declared_equation!, register_quotient_relation!, register_quotient_definition!
+export trusted_base, unproved_rules, certificate_foundation, definition_violation, RULE_KINDS
+export check_rule_registration
+export replay_certificate, apply_rule!, apply_rule_to_target!
+export BimoduleColour, White, Black, TotalAlgebraWire, BimoduleAction, TypedBimodule
+export register_bimodule_actions!, white_balancing_representatives
+export WhiteBalancedTensor, check_white_balancing, register_white_balanced_tensor!
+export TakeuchiSubspace, takeuchi_condition, TakeuchiCoproduct, certify_takeuchi_coproduct
+export relative_antipode_colour_certificate!, relative_antipode_source_Hreg_certificate!, relative_symmetry_coefficient2
+export relative_symmetry_raw
+export relative_symmetry_reconstruction_certificate!, relative_symmetry_balancing_certificates!
+export relative_symmetry_white_identifications!
+export register_relative_symmetry!, relative_symmetry_diagonal_certificate!
+export relative_symmetry_linearity_certificates!, relative_symmetry_square_certificates!
+export relative_symmetry_naturality_certificates!, relative_symmetry_foundation
+export relative_antipode_involution_certificate!, relative_symmetry_all_right_naturality_certificate!
+export relative_inverse_D2_linearity_certificate!, register_relative_D2!
+export relative_vertex_linearity_certificate!
+export relative_W7_vertex_raw
+export relative_W7_alignment_certificate!
+export RelativeDownwardDual, certify_relative_downward_dual
+export HonestDownwardDual, HonestMixedSymmetry
+export register_honest_downward_definitions!, honest_downward_B_inverse_certificates!
+export honest_downward_B_linearity_certificate!, honest_downward_B_inverse_linearity_certificate!
+export honest_downward_module_certificates!, honest_downward_evaluation_linearity_certificate!
+export certify_honest_downward_duality
+export register_honest_mixed_definitions!, honest_mixed_representative
+export honest_mixed_white_representatives, honest_mixed_white_balancing_certificates!
+export honest_mixed_symmetry_certificate!, honest_mixed_linearity_certificate!
+export intrinsic_bend_foundations, audit_intrinsic_piece, audit_basic_piece_transport
+export FiniteAbelianCountermodel, cyclic_four_countermodel, klein_four_countermodel
+export canonical_W_action, canonical_W_inverse_action, closed_lens_trace
+export finite_model_axioms, algebroid_tables, free_W_scalar_countermodel
+export zero_delta_scalar_countermodel, raw_symmetry_terms, raw_white_linearity_countermodel
+export raw_vertex_linearity_countermodel
+export NONVACUITY_THEOREMS, NONVACUITY_REMOVALS, NONVACUITY_T0, nonvacuity_grid
+export cyclic_two_countermodel, weakened_antipode, antipode_weakening_audit
+export ANTIPODE_WEAKENINGS, ps_antipode_countermodel
+export fock_theta_coefficient, fock_theta_raw, fock_theta_inverse_raw
+export fock_theta_white_pairs, fock_theta_white_gate, register_fock_theta!
+export fock_theta_typed_white_identifications!
+export fock_theta_balancing_certificates!, fock_theta_retraction_certificate!
+export fock_theta_section_certificate!
+export fock_theta_symmetry_certificate!, fock_theta_diagonal_certificate!
+export fock_theta_symmetry_quotient_certificate!
+export fock_theta3_adjacent_symmetry_certificate!
+export fock_theta_black_action_certificate!
+export fock_vertex_comparison!
+export fock_register_bead_vocabulary!, fock_physical_port_certificates!
+export fock_duality_witnesses, fock_coherence_obligations
+export fock_theta3_right_raw, fock_theta3_associativity_certificates!
+export fock_theta3_factorizations, fock_theta3_comparison_associativity_certificates!
+export fock_vector_snake_certificates!
+export fock_theta3_hexagon_certificates!, fock_unit_coefficient_certificates!
+export fock_down_unit_comparison_certificates!
+export fock_down_transported_snake_certificates!
+export fock_mixed_symmetry_coordinate_certificate!
+export fock_fourfold_product_certificate!, fock_coherence_induction_plan
+export certificate_dict, certificate_json, certificate_from_dict, certificate_from_json
+export save_certificate_json, load_certificate_json
+export phase1_assumption_equations, register_phase1_assumptions!
+export phase1_registry, phase1_calibration_certificates
+export area2_algebra_registry, dual_basis_axiom_suite, dual_pairing_axiom_suite
+export inverse_antipode_definition_suite
+export dual_hopf_definition_suite
+export area2_dual_basis_registry, area2_universal_certificates
+export area2_cross_unit_certificates
+export area2_quasitriangular_unit_reductions
+export area2_quasitriangular_u_expansion
+export area2_quasitriangular_u_cancellation
+export area2_quasitriangular_u_alignment
+export area2_quasitriangular_u_certificate
+export area2_quasitriangular_a_expansion
+export area2_quasitriangular_a_cancellation
+export area2_quasitriangular_a_alignment, area2_quasitriangular_a_certificate
+export double_R_placement, double_normal_triple_product
+export double_R_triple_product, double_ybe_equation
+export double_ybe_quasitriangular_context, double_ybe_unit_reductions
+export double_ybe_context_reductions
+export double_ybe_coproduct_bridges
+export double_ybe_certificate
+export double_drinfeld_u, double_drinfeld_intertwining_equation
+export double_drinfeld_u_inverse, double_drinfeld_u_D, double_drinfeld_pivotal_targets
+export double_inverse_antipode_transpose_certificate
+export inverse_antipode_anti_multiplicative_certificate
+export symmetric_group_algebra_provider
+export drinfeld_cross_equation, Area2RegistrationCheck
+export area2_registration_checks, normalize_double_word
+export area2_quasitriangular_gap_witness
+export double_normal_product, double_normal_R, double_generator_coproduct
+export double_quasitriangular_equation
+export double_cross_unit_equation, double_pairing_weight
+export RTSliceStep, RTProgram, KasselTensorRelation
+export area2_tangle_registry, area2_kassel_relations, kassel_catalog_correspondence
+export rt_crossing_diagram
+export area2_isotopy_certificates
+export UniversalTangleValue, universal_tangle_value, check_universal_bead_placement
+export area2_bead_definition_suite, area2_bead_registration_checks, area2_bead_registry
+export area2_pivotal_assumption_suite, area2_register_pivotal_assumptions!
+export area2_pivotal_snake_certificates
+export area2_universal_structural_certificates
+export area2_lift_coordinate_certificate
+export area2_antipode_embedding_certificates
+export area2_r_transport_certificates
+export area2_embedding_algebra_certificates
+export area2_rii_certificates
+export area2_riii_certificate
+export area2_pivotal_numeric_checks
+export area2_drinfeld_u_from_r_certificate
+export area2_drinfeld_antipode_square_embeddings
+export area2_drinfeld_inverse_antipode_embedding_certificates
+export area2_drinfeld_u_inverse_coordinate_certificate
+export area2_drinfeld_right_inverse_probe
+export area2_drinfeld_antiproduct_generator_certificates
+export area2_drinfeld_normal_embedding_product_certificate
+export area2_drinfeld_unit_coordinate_certificates
+export area2_drinfeld_mixed_antiproduct_certificates
+export Area3Heisenberg
+export heisenberg_doubling_registry, heisenberg_takeuchi_certificate!
+export heisenberg_counit_definition!, heisenberg_bialgebroid_equations
+export heisenberg_counit_certificates!
+export heisenberg_unit_coproduct_certificate!
+export heisenberg_multiplicativity_certificate!
+export heisenberg_W_doubling_equations, heisenberg_W_doubling_certificate!
+export heisenberg_inner_coproduct_definitions!
+export heisenberg_W_inverse_certificates!
+export heisenberg_W_pentagon_certificate!
+export heisenberg_inner_algebra_certificate!
+export heisenberg_inner_unit_certificate!
+export heisenberg_inner_source_certificate!
+export heisenberg_inner_W_certificate!
+export heisenberg_pentagon_from_inner_certificate!
+export heisenberg_compact_pentagon_certificate!
+export heisenberg_inner_from_pentagon_certificate!
+export heisenberg_inner_generator_expansion_certificate!
+export heisenberg_inner_U_certificate!
+
+export Point2, Box2, LayoutConfig, DiagramGeometry
+export layout_diagram, boundary_anchor_points
+export cyclically_equal, geometric_cyclic_incidence, geometric_boundary_cycle, validate_geometry
+
+export svg_string, write_svg, tikz_string, write_tikz
+export write_standalone_tex, compile_tikz
+export write_proof_artifacts
+
+export save_toml, load_toml, document_hash
+
+export SchRibbonTensorDiagram, RibbonTensorACSet, CatlabProjection
+export to_catlab, validate_catlab_projection
+
+end

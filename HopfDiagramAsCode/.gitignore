@@ -1,0 +1,14 @@
+Manifest.toml
+.quarto/
+*_files/
+clients/*.html
+clients/*.pdf
+generated/*
+!generated/.gitkeep
+validation/*
+!validation/.gitkeep
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz

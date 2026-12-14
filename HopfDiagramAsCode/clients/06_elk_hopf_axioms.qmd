@@ -1,0 +1,28 @@
+---
+title: "Hopf構造定数のテンソルネットワーク — ELK"
+engine: julia
+format:
+  html:
+    page-layout: full
+execute:
+  echo: false
+  error: false
+---
+
+既存の12公理の各辺を、同じTensor IRからELKで描画します。
+open edgeの外周順、局所巡回順、配線端点を出力座標から検査します。
+
+```{julia}
+#| output: false
+using Pkg
+root = isfile(joinpath(pwd(), "Project.toml")) ? pwd() : normpath(joinpath(pwd(), ".."))
+Pkg.activate(root)
+include(joinpath(root, "scripts", "export_elk.jl"))
+export_elk()
+run(`node $(joinpath(root, "web", "build.mjs"))`)
+```
+
+```{=html}
+<p><a href="../web/generated/index.html" target="_blank">ギャラリーを別画面で開く</a></p>
+<iframe title="Hopf axiom gallery" style="width:100%;height:1100px;border:0" src="../web/generated/index.html"></iframe>
+```

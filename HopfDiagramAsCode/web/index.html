@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hopf diagrams — ELK gallery</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f4f6fa; }
+    body { margin: 0; } header { padding: 18px 24px; background: #172033; color: white; }
+    main { display: grid; grid-template-columns: 285px 1fr; min-height: calc(100vh - 74px); }
+    aside { padding: 16px; background: white; border-right: 1px solid #d9deea; overflow: auto; }
+    button { display: block; width: 100%; text-align: left; border: 1px solid #d9deea; background: white; padding: 9px; margin: 5px 0; border-radius: 5px; cursor: pointer; }
+    button.active { background: #e8f1ff; border-color: #2b6cb0; } section { padding: 24px; overflow: auto; }
+    .card { background: white; border: 1px solid #d9deea; border-radius: 8px; padding: 18px; margin-bottom: 18px; }
+    .canvas { overflow: auto; border: 1px solid #d9deea; background: #fff; padding: 12px; } svg { width: 100%; max-height: 420px; height: auto; display: block; }
+    svg text { font: 16px Georgia, serif; fill: #172033; } svg .operator { font-size: 25px; } svg .edge-label { font-size: 11px; fill: #526075; paint-order: stroke; stroke: white; stroke-width: 3px; } svg circle { opacity: .75; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; } .ok { color: #176b38; } .bad { color: #a31b1b; }
+    .meta { color: #526075; font-size: 13px; } .formula { font-family: Georgia, serif; font-size: 16px; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <header><strong>Hopf Diagram as Code</strong> <span>· ELK port geometry gallery</span></header>
+  <main><aside><label for="fixture">Diagram side</label><div id="fixture"></div></aside><section id="content"></section></main>
+  <script src="./node_modules/elkjs/lib/elk.bundled.js"></script>
+  <script src="./elk_backend.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

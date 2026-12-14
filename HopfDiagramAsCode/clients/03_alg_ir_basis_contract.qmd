@@ -1,0 +1,98 @@
+---
+title: 'Tensor IR / Alg IR boundary and basis contract'
+engine: julia
+format:
+  html:
+    toc: true
+execute:
+  echo: true
+  warning: false
+  error: true
+---
+
+## Setup
+
+```{julia}
+using Pkg
+root = isfile(joinpath(pwd(), "Project.toml")) ? pwd() : normpath(joinpath(pwd(), ".."))
+Pkg.activate(root)
+
+using HopfDiagramAsCode
+```
+
+## 判定原理
+
+ある情報が基底変更で変わるなら Alg IR に置く。operator、edge connectivity、cyclic incidence は変わらないため Tensor IR に置く。
+
+```{julia}
+eq = delta_multiplicativity_equation()
+tensor_hash_before_basis = semantic_hash(eq.rhs.diagram)
+provider = cyclic_group_algebra_provider(2)
+ir = lower_to_alg_ir(eq.rhs.diagram, provider)
+
+(
+    tensor_ir_hash=tensor_hash_before_basis,
+    alg_basis=ir.basis_id,
+    dimension=ir.dimension,
+)
+```
+
+## Provider の axis contract
+
+```{julia}
+M = structure_tensor(provider, :M)
+Delta = structure_tensor(provider, :Delta)
+S = structure_tensor(provider, :S)
+
+(
+    multiplication_axes=size(M.data),
+    coproduct_axes=size(Delta.data),
+    antipode_axes=size(S.data),
+    convention=M.convention,
+)
+```
+
+規約は固定である。
+
+$$
+M[i,j,k]=M^k_{ij},
+\qquad
+\Delta[k,i,j]=\Delta^{ij}_k,
+\qquad
+S[i,j]=S^j_i.
+$$
+
+## 実際の基底変更
+
+列に新基底を旧基底で表した可逆行列を与える。
+
+$$
+f_a=\sum_i e_i P_{ia}.
+$$
+
+```{julia}
+P = Rational{Int}[
+    1 1
+    0 1
+]
+changed = change_basis(provider, P, :sheared_basis)
+ir2 = lower_to_alg_ir(eq.rhs.diagram, changed)
+
+@assert semantic_hash(eq.rhs.diagram) == tensor_hash_before_basis
+@assert ir.basis_id != ir2.basis_id
+@assert structure_tensor(provider, :M).data !=
+        structure_tensor(changed, :M).data
+@assert all(values(verify_axiom_suite(full_hopf_axioms(), changed)))
+
+(
+    tensor_hash_unchanged=semantic_hash(eq.rhs.diagram),
+    old_alg_basis=ir.basis_id,
+    new_alg_basis=ir2.basis_id,
+    multiplication_components_changed=(
+        structure_tensor(provider, :M).data !=
+        structure_tensor(changed, :M).data
+    ),
+)
+```
+
+基底変更は provider 内の構造定数だけを変換する。vertex cycle、edge connectivity、boundary cycle は一切変更しない。

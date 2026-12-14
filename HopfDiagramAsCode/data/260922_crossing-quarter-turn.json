@@ -1,0 +1,67 @@
+{
+  "left": {
+    "schema": "sliced-o-tangle/2",
+    "convention": "lower-boundary-left-to-right/1",
+    "source": [
+      "up",
+      "down"
+    ],
+    "steps": [
+      {
+        "kind": "crossing",
+        "position": 1,
+        "vertex": "+",
+        "lower": [
+          "up",
+          "down"
+        ],
+        "weights": {
+          "lower_left": null,
+          "lower_right": null
+        }
+      }
+    ],
+    "presentations": []
+  },
+  "right": {
+    "schema": "sliced-o-tangle/2",
+    "convention": "lower-boundary-left-to-right/1",
+    "source": [
+      "up",
+      "down"
+    ],
+    "steps": [
+      {
+        "kind": "cup",
+        "position": 1,
+        "direction": "right",
+        "weights": {
+          "turn": null
+        }
+      },
+      {
+        "kind": "crossing",
+        "position": 2,
+        "vertex": "+",
+        "lower": [
+          "up",
+          "up"
+        ],
+        "weights": {
+          "lower_left": null,
+          "lower_right": null
+        }
+      },
+      {
+        "kind": "cap",
+        "position": 3,
+        "direction": "right",
+        "weights": {
+          "turn": null
+        }
+      }
+    ],
+    "presentations": []
+  },
+  "relation": "oriented tangle isotopy"
+}
